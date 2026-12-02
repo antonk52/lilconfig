@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const url = require('url');
+const util = require('util');
 
 const fsReadFileAsync = fs.promises.readFile;
 
@@ -43,9 +44,16 @@ const jsonLoader = (_, content) => JSON.parse(content.replace(/^\uFEFF/, ''));
 // Use plain require in webpack context for dynamic import
 const requireFunc =
 	typeof __webpack_require__ === 'function' ? __non_webpack_require__ : require;
+/** @type {import('./index').LoaderSync} */
+const requireLoaderSync = (filepath, content) => {
+	const mod = requireFunc(filepath, content);
+	// On Node versions with `require(esm)` an ES module is returned as a
+	// module namespace object; use its default export like the async loader.
+	return util.types.isModuleNamespaceObject(mod) ? mod.default : mod;
+};
 /** @type {import('./index').LoadersSync} */
 const defaultLoadersSync = Object.freeze({
-	'.js': requireFunc,
+	'.js': requireLoaderSync,
 	'.json': requireFunc,
 	'.cjs': requireFunc,
 	noExt: jsonLoader,
