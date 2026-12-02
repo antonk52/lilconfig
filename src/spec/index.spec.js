@@ -1,6 +1,9 @@
 // @ts-check
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const util = require('util');
+const {spawnSync} = require('child_process');
 const {lilconfig, lilconfigSync} = require('..');
 const {cosmiconfig, cosmiconfigSync} = require('cosmiconfig');
 const {transpileModule} = require('typescript');
@@ -1464,6 +1467,137 @@ describe('lilconfigSync', () => {
 					options,
 				);
 			}).toThrowError(errMsg);
+		});
+	});
+
+	describe('require(esm)', () => {
+		const entry = path.join(__dirname, '..', 'index.js');
+		const esmDir = path.join(__dirname, 'esm-project');
+		const esmFile = path.join(esmDir, 'esm.config.js');
+		const cjsDir = path.join(__dirname, 'cjs-project');
+		const cjsFile = path.join(cjsDir, 'cjs.config.js');
+		// True when this Node can require() an ES module (Node >= 20.19 and
+		// >= 22.12 unflagged; the flag is reported from >= 22.10 / 20.19).
+		// Older Node throws ERR_REQUIRE_ESM, which must keep propagating.
+		const requireEsmSupported =
+			// @ts-expect-error: require_module is absent from @types/node 14
+			process.features.require_module === true;
+
+		/**
+		 * Jest's runtime throws ERR_REQUIRE_ESM for ES module files, so a
+		 * lilconfigSync().search() in this process never sees Node's module
+		 * namespace. Spawn the current node binary instead.
+		 * @param {string} script
+		 */
+		function runInNode(script) {
+			const result = spawnSync(process.execPath, ['-e', script], {
+				encoding: 'utf8',
+			});
+			if (result.error) throw result.error;
+			if (result.status !== 0) {
+				throw new Error(
+					`node exited ${result.status}\n${result.stderr || ''}${result.stdout || ''}`,
+				);
+			}
+			return JSON.parse(result.stdout);
+		}
+
+		(requireEsmSupported ? it : it.skip)(
+			'returns the default export of an ES module from search and load',
+			() => {
+				const script = `
+					const {lilconfigSync} = require(${JSON.stringify(entry)});
+					const esmDir = ${JSON.stringify(esmDir)};
+					const esmFile = ${JSON.stringify(esmFile)};
+					const searched = lilconfigSync('esm', {
+						stopDir: esmDir,
+						searchPlaces: ['esm.config.js'],
+					}).search(esmDir);
+					const loaded = lilconfigSync('esm').load(esmFile);
+					process.stdout.write(JSON.stringify({searched, loaded}));
+				`;
+				const {searched, loaded} = runInNode(script);
+
+				expect(searched).toEqual({config: {esm: true}, filepath: esmFile});
+				expect(loaded).toEqual({config: {esm: true}, filepath: esmFile});
+			},
+		);
+
+		it('returns module.exports of a CommonJS config unchanged', () => {
+			const script = `
+				const {lilconfigSync} = require(${JSON.stringify(entry)});
+				const cjsDir = ${JSON.stringify(cjsDir)};
+				const cjsFile = ${JSON.stringify(cjsFile)};
+				const searched = lilconfigSync('cjs', {
+					stopDir: cjsDir,
+					searchPlaces: ['cjs.config.js'],
+				}).search(cjsDir);
+				const loaded = lilconfigSync('cjs').load(cjsFile);
+				process.stdout.write(JSON.stringify({searched, loaded}));
+			`;
+			const {searched, loaded} = runInNode(script);
+
+			expect(searched).toEqual({config: {cjs: true}, filepath: cjsFile});
+			expect(loaded).toEqual({config: {cjs: true}, filepath: cjsFile});
+		});
+
+		it('returns a transpiled CommonJS module with __esModule unchanged', () => {
+			// Documented behaviour: exports.__esModule is not a module
+			// namespace, so the sync loader must return module.exports as-is.
+			const script = `
+				const fs = require('fs');
+				const os = require('os');
+				const path = require('path');
+				const {lilconfigSync} = require(${JSON.stringify(entry)});
+				const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lilconfig-cjs-interop-'));
+				try {
+					fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+					const filepath = path.join(dir, 'transpiled.config.js');
+					fs.writeFileSync(
+						filepath,
+						'exports.__esModule = true;\\n' +
+							'exports.default = {a: 1};\\n' +
+							'exports.extra = 2;\\n',
+					);
+					const loaded = lilconfigSync('transpiled').load(filepath);
+					process.stdout.write(JSON.stringify({config: loaded.config}));
+				} finally {
+					fs.rmSync(dir, {recursive: true, force: true});
+				}
+			`;
+			const {config} = runInNode(script);
+
+			expect(config).toEqual({
+				__esModule: true,
+				default: {a: 1},
+				extra: 2,
+			});
+		});
+
+		it('returns the default export when the loaded value is a module namespace', () => {
+			// The branch that reads mod.default cannot run under Jest: its
+			// require() throws ERR_REQUIRE_ESM before Node builds a namespace.
+			// Stub the predicate so that branch is exercised here; the spawned
+			// test above checks the real Node require(esm) result.
+			const dir = fs.mkdtempSync(
+				path.join(os.tmpdir(), 'lilconfig-namespace-branch-'),
+			);
+			const filepath = path.join(dir, 'app.config.js');
+			fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+			fs.writeFileSync(
+				filepath,
+				'module.exports = {__esModule: true, default: {a: 1}, extra: 2};\n',
+			);
+			const spy = jest
+				.spyOn(util.types, 'isModuleNamespaceObject')
+				.mockReturnValue(true);
+			try {
+				const result = lilconfigSync('app').load(filepath);
+				expect(result).toEqual({config: {a: 1}, filepath});
+			} finally {
+				spy.mockRestore();
+				fs.rmSync(dir, {recursive: true, force: true});
+			}
 		});
 	});
 });

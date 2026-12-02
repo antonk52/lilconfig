@@ -44,7 +44,7 @@ lilconfigSync(
 
 ## ESM
 
-ESM configs can be loaded with **async API only**. Specifically `js` files in projects with `"type": "module"` in `package.json` or `mjs` files.
+On Node versions that support `require(esm)`, the sync API returns the default export of an ES module (a `.js` file in a project with `"type": "module"` in `package.json`); older Node versions still need the async API, which is also required for `.mjs` files.
 
 ## Difference to `cosmiconfig`
 Lilconfig does not intend to be 100% compatible with `cosmiconfig` but tries to mimic it where possible. The key difference is **no** support for YAML files out of the box(`lilconfig` attempts to parse files with no extension as JSON instead of YAML). You can still add the support for YAML files by providing a loader, see an [example](#yaml-loader) below.
