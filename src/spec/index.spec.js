@@ -770,6 +770,94 @@ describe('options', () => {
 				// same reference
 				expect(result4 === result5).toEqual(true);
 			});
+
+			it('async load() package.json', async () => {
+				const searcher = lilconfig('foo', {cache: true});
+				const packageJsonFile = path.join(__dirname, 'load', 'package.json');
+				const fsReadFileCalls = () =>
+					// @ts-expect-error
+					fs.promises.readFile.mock.calls.length;
+
+				expect(fsReadFileCalls()).toBe(0);
+
+				const result = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+				expect(result).toEqual({
+					config: {insideFoo: true},
+					filepath: packageJsonFile,
+				});
+
+				// subsequent load reads from cache
+				const result2 = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+				expect(result).toEqual(result2);
+				expect(result === result2).toEqual(true);
+
+				// clearCaches empties load cache
+				searcher.clearCaches();
+				const result3 = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(2);
+				expect(result2).toEqual(result3);
+				expect(result2 === result3).toEqual(false);
+
+				// clearLoadCache empties load cache
+				searcher.clearLoadCache();
+				const result4 = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(3);
+				expect(result3).toEqual(result4);
+				expect(result3 === result4).toEqual(false);
+
+				// clearSearchCache does not clear load cache
+				searcher.clearSearchCache();
+				const result5 = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(3);
+				expect(result4).toEqual(result5);
+				expect(result4 === result5).toEqual(true);
+			});
+
+			it('sync load() package.json', () => {
+				const searcher = lilconfigSync('foo', {cache: true});
+				const packageJsonFile = path.join(__dirname, 'load', 'package.json');
+				const fsReadFileCalls = () =>
+					// @ts-expect-error
+					fs.readFileSync.mock.calls.length;
+
+				expect(fsReadFileCalls()).toBe(0);
+
+				const result = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+				expect(result).toEqual({
+					config: {insideFoo: true},
+					filepath: packageJsonFile,
+				});
+
+				// subsequent load reads from cache
+				const result2 = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+				expect(result).toEqual(result2);
+				expect(result === result2).toEqual(true);
+
+				// clearCaches empties load cache
+				searcher.clearCaches();
+				const result3 = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(2);
+				expect(result2).toEqual(result3);
+				expect(result2 === result3).toEqual(false);
+
+				// clearLoadCache empties load cache
+				searcher.clearLoadCache();
+				const result4 = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(3);
+				expect(result3).toEqual(result4);
+				expect(result3 === result4).toEqual(false);
+
+				// clearSearchCache does not clear load cache
+				searcher.clearSearchCache();
+				const result5 = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(3);
+				expect(result4).toEqual(result5);
+				expect(result4 === result5).toEqual(true);
+			});
 		});
 		describe('disabled', () => {
 			it('async search()', async () => {
@@ -883,6 +971,42 @@ describe('options', () => {
 				expect(fsReadFileCalls()).toBe(2);
 				expect(result).toEqual(result2);
 				// differnt reference
+				expect(result === result2).toEqual(false);
+			});
+
+			it('async load() package.json', async () => {
+				const searcher = lilconfig('foo', {cache: false});
+				const packageJsonFile = path.join(__dirname, 'load', 'package.json');
+				const fsReadFileCalls = () =>
+					// @ts-expect-error
+					fs.promises.readFile.mock.calls.length;
+
+				expect(fsReadFileCalls()).toBe(0);
+
+				const result = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+
+				const result2 = await searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(2);
+				expect(result).toEqual(result2);
+				expect(result === result2).toEqual(false);
+			});
+
+			it('sync load() package.json', () => {
+				const searcher = lilconfigSync('foo', {cache: false});
+				const packageJsonFile = path.join(__dirname, 'load', 'package.json');
+				const fsReadFileCalls = () =>
+					// @ts-expect-error
+					fs.readFileSync.mock.calls.length;
+
+				expect(fsReadFileCalls()).toBe(0);
+
+				const result = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(1);
+
+				const result2 = searcher.load(packageJsonFile);
+				expect(fsReadFileCalls()).toBe(2);
+				expect(result).toEqual(result2);
 				expect(result === result2).toEqual(false);
 			});
 		});

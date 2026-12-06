@@ -415,10 +415,14 @@ module.exports.lilconfigSync = function lilconfigSync(name, options) {
 
 			if (base === 'package.json') {
 				const pkg = loader(absPath, content);
-				return transform({
-					config: getPackageProp(packageProp, pkg),
-					filepath: absPath,
-				});
+				return emplace(
+					loadCache,
+					absPath,
+					transform({
+						config: getPackageProp(packageProp, pkg),
+						filepath: absPath,
+					}),
+				);
 			}
 			const result = {
 				config: null,
