@@ -214,6 +214,54 @@ defaultLoaderSuit('loads mjs file', async () => {
 
 defaultLoaderSuit.run();
 
+const jsonRefreshSuite = uvu.suite('sync-json-refresh');
+
+for (const method of ['load', 'search']) {
+	for (const cache of [true, false]) {
+		jsonRefreshSuite(
+			`${method} reads the latest JSON with cache=${cache}`,
+			() => {
+				const dirname = fs.mkdtempSync(
+					path.join(os.tmpdir(), 'lilconfig-refresh-'),
+				);
+				const filename = '.test-apprc.json';
+				const filepath = path.join(dirname, filename);
+				const explorer = lilconfigSync('test-app', {
+					cache,
+					searchPlaces: [filename],
+					stopDir: dirname,
+				});
+				const read = () =>
+					method === 'load'
+						? explorer.load(filepath)
+						: explorer.search(dirname);
+
+				try {
+					const original = {config: {version: 1}, filepath};
+					const updated = {config: {version: 2}, filepath};
+					fs.writeFileSync(filepath, JSON.stringify(original.config));
+					const initial = read();
+					assert.deepStrictEqual(initial, original);
+
+					fs.writeFileSync(filepath, JSON.stringify(updated.config));
+					if (cache) {
+						assert.strictEqual(read(), initial);
+						if (method === 'load') explorer.clearLoadCache();
+						else explorer.clearSearchCache();
+					}
+
+					assert.deepStrictEqual(read(), updated);
+				} finally {
+					if (fs.existsSync(filepath)) fs.unlinkSync(filepath);
+					fs.rmdirSync(dirname);
+				}
+			},
+		);
+	}
+}
+
+jsonRefreshSuite.run();
+
 for (const [name, createExplorer] of [
 	['async', lilconfig],
 	['sync', lilconfigSync],

@@ -46,7 +46,7 @@ const requireFunc =
 /** @type {import('./index').LoadersSync} */
 const defaultLoadersSync = Object.freeze({
 	'.js': requireFunc,
-	'.json': requireFunc,
+	'.json': jsonLoader,
 	'.cjs': requireFunc,
 	noExt: jsonLoader,
 });
