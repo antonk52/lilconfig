@@ -203,7 +203,7 @@ module.exports.lilconfig = function lilconfig(name, options) {
 					const loader = loaders[loaderKey];
 
 					// handle package.json
-					if (searchPlace === 'package.json') {
+					if (path.basename(filepath) === 'package.json') {
 						const pkg = await loader(filepath, content);
 						const maybeConfig = getPackageProp(packageProp, pkg);
 						if (maybeConfig != null) {
@@ -358,7 +358,7 @@ module.exports.lilconfigSync = function lilconfigSync(name, options) {
 					const content = String(fs.readFileSync(filepath));
 
 					// handle package.json
-					if (searchPlace === 'package.json') {
+					if (path.basename(filepath) === 'package.json') {
 						const pkg = loader(filepath, content);
 						const maybeConfig = getPackageProp(packageProp, pkg);
 						if (maybeConfig != null) {

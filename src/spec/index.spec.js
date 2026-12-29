@@ -889,6 +889,29 @@ describe('options', () => {
 	});
 
 	describe('packageProp', () => {
+		describe('relative package.json search places', () => {
+			const dirname = path.join(__dirname, 'load');
+			const options = {
+				packageProp: 'foo',
+				searchPlaces: ['./package.json'],
+				stopDir: dirname,
+			};
+			const expected = {
+				config: {insideFoo: true},
+				filepath: path.join(dirname, 'package.json'),
+			};
+
+			it('sync', () => {
+				const result = lilconfigSync('foo', options).search(dirname);
+				expect(result).toEqual(expected);
+			});
+
+			it('async', async () => {
+				const result = await lilconfig('foo', options).search(dirname);
+				expect(result).toEqual(expected);
+			});
+		});
+
 		describe('plain property string', () => {
 			const dirname = path.join(__dirname, 'load');
 			const options = {packageProp: 'foo'};
